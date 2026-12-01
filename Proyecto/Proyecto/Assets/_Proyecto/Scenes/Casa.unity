@@ -24314,7 +24314,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6653064668363691903, guid: d1fbb9de4e73aff46a9f589420c2ad34, type: 3}
       propertyPath: m_text
-      value: "A\xF1ade 1 alimento m\xE1s"
+      value: "Faltan 5 frutas"
       objectReference: {fileID: 0}
     - target: {fileID: 8362867376592018194, guid: d1fbb9de4e73aff46a9f589420c2ad34, type: 3}
       propertyPath: m_Sprite

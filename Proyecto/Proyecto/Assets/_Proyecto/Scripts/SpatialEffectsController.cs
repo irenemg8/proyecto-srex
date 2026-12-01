@@ -1,6 +1,24 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/*
+ * Diseño de clase: SpatialEffectsController
+ * El toggle enciende o silencia los tres efectos espaciales
+ * (baño, sartén y fritura) sin parar las fuentes.
+ *
+ * Atributos
+ *   effectsToggle: Toggle
+ *   bathroomAudio: AudioSource
+ *   panAudio: AudioSource
+ *   fryingAudio: AudioSource
+ *
+ * Operaciones
+ *   | Awake() | -> void
+ *   | OnDestroy() | -> void
+ *   enabled: bool -> | SetSpatialEffects() | -> void
+ *   source: AudioSource -> muted: bool -> | SetMuted() | -> void
+ */
+
 public class SpatialEffectsController : MonoBehaviour
 {
     [Header("Referencias")]
@@ -9,6 +27,7 @@ public class SpatialEffectsController : MonoBehaviour
     [SerializeField] private AudioSource panAudio;
     [SerializeField] private AudioSource fryingAudio;
 
+    // Aplica el estado inicial del toggle al entrar en la escena.
     private void Awake()
     {
         if (effectsToggle == null || bathroomAudio == null ||
@@ -30,6 +49,7 @@ public class SpatialEffectsController : MonoBehaviour
         if (effectsToggle != null) effectsToggle.onValueChanged.RemoveListener(SetSpatialEffects);
     }
 
+    // enabled true deja sonar las tres fuentes. false las silencia.
     public void SetSpatialEffects(bool enabled)
     {
         SetMuted(bathroomAudio, !enabled);
@@ -41,5 +61,4 @@ public class SpatialEffectsController : MonoBehaviour
     {
         if (source != null) source.mute = muted;
     }
-
 }

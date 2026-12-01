@@ -1,6 +1,21 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/*
+ * Diseño de clase: ProgressRefreshButton
+ * El toggle "Recargar marcador" vuelve a pintar el panel de la receta
+ * y después se apaga solo.
+ *
+ * Atributos
+ *   refreshToggle: Toggle
+ *   progress: FruitProgressController
+ *
+ * Operaciones
+ *   | Awake() | -> void
+ *   | OnDestroy() | -> void
+ *   pulsado: bool -> | RefreshProgress() | -> void
+ */
+
 public class ProgressRefreshButton : MonoBehaviour
 {
     [Header("Referencias")]
@@ -26,6 +41,8 @@ public class ProgressRefreshButton : MonoBehaviour
         if (refreshToggle != null) refreshToggle.onValueChanged.RemoveListener(RefreshProgress);
     }
 
+    // El bool del toggle no se usa: tanto al activarlo como al desactivarlo se refresca.
+    // SetIsOnWithoutNotify evita que al apagarlo se vuelva a llamar este método.
     private void RefreshProgress(bool _)
     {
         if (progress != null) progress.RefreshProgressUI();

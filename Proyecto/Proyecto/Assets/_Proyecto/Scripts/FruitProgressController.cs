@@ -3,6 +3,41 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+/*
+ * Diseño de clase: FruitProgressController
+ * Cuenta las frutas que entran en la receta y actualiza el panel:
+ * cantidad, tick de cada ingrediente y texto de las que faltan.
+ *
+ * Atributos
+ *   BananaGoal: int = 2
+ *   OrangeGoal: int = 2
+ *   PineappleGoal: int = 1
+ *   bananas: int
+ *   oranges: int
+ *   pineapples: int
+ *   bananaPanel: GameObject
+ *   orangePanel: GameObject
+ *   pineapplePanel: GameObject
+ *   hintPanel: GameObject
+ *   hintText: TMP_Text
+ *
+ * Operaciones
+ *   | IsComplete | -> completa: bool
+ *   | Awake() | -> void
+ *   | CacheCounterUIReferences() | -> void
+ *   parent: GameObject -> childName: string -> | FindChild() | -> hijo: GameObject
+ *   parent: GameObject -> childName: string -> | FindChildText() | -> texto: TMP_Text
+ *   kind: FruitKind -> | TryRegisterFruit() | -> aceptada: bool
+ *   | RefreshProgressUI() | -> void
+ *   | CountMissingFruits() | -> faltan: int
+ *   missing: int -> | FormatMissingFruits() | -> texto: string
+ *   | CacheHintReferences() | -> void
+ *   value: string -> | IsMissingFruitsLabel() | -> esPista: bool
+ *   start: Transform -> | FindDialogRoot() | -> dialogo: GameObject
+ *   text: TMP_Text -> iconoFalta: GameObject -> iconoCompleto: GameObject -> count: int -> goal: int -> | SetCounter() | -> void
+ */
+
+// Tipos de fruta que la sartén puede registrar. Cada uno tiene su propio objetivo.
 public enum FruitKind
 {
     Banana,
@@ -25,6 +60,7 @@ public class FruitProgressController : MonoBehaviour
     [Header("Pista de ingredientes faltantes")]
     [SerializeField] private GameObject hintPanel;
 
+    // Unidades ya aceptadas. Nunca superan el objetivo de su tipo.
     private int bananas;
     private int oranges;
     private int pineapples;
@@ -32,6 +68,7 @@ public class FruitProgressController : MonoBehaviour
     private TMP_Text bananaText;
     private TMP_Text orangeText;
     private TMP_Text pineappleText;
+    private TMP_Text hintText;
     private GameObject bananaMissing;
     private GameObject bananaComplete;
     private GameObject orangeMissing;
@@ -39,8 +76,10 @@ public class FruitProgressController : MonoBehaviour
     private GameObject pineappleMissing;
     private GameObject pineappleComplete;
 
+    // Avisa a otros paneles (por ejemplo el de salida) cuando cambia la receta.
     public event Action<bool> ProgressChanged;
 
+    // La receta está completa solo cuando los tres objetivos se han cubierto.
     public bool IsComplete
     {
         get
@@ -54,10 +93,11 @@ public class FruitProgressController : MonoBehaviour
     private void Awake()
     {
         CacheCounterUIReferences();
-        if (hintPanel == null) hintPanel = FindHintPanel();
+        CacheHintReferences();
         RefreshProgressUI();
     }
 
+    // Guarda textos e iconos de cada fila para no buscarlos en cada fruta.
     private void CacheCounterUIReferences()
     {
         if (bananaPanel == null || orangePanel == null || pineapplePanel == null)
@@ -92,6 +132,8 @@ public class FruitProgressController : MonoBehaviour
         return child == null ? null : child.GetComponent<TMP_Text>();
     }
 
+    // Acepta la fruta solo si ese tipo aún no ha llegado a su objetivo.
+    // Un tercer plátano, con objetivo 2, devuelve false y no cambia el panel.
     public bool TryRegisterFruit(FruitKind kind)
     {
         switch (kind)
@@ -116,42 +158,85 @@ public class FruitProgressController : MonoBehaviour
         return true;
     }
 
+    // Reescribe cantidades, ticks y el texto "Faltan N frutas".
     public void RefreshProgressUI()
     {
         SetCounter(bananaText, bananaMissing, bananaComplete, bananas, BananaGoal);
         SetCounter(orangeText, orangeMissing, orangeComplete, oranges, OrangeGoal);
         SetCounter(pineappleText, pineappleMissing, pineappleComplete, pineapples, PineappleGoal);
 
-        // Ocultar la pista "Añade 1 alimento más" cuando ya se completaron todos los ingredientes.
-        if (hintPanel != null) hintPanel.SetActive(!IsComplete);
+        int missing = CountMissingFruits();
+        if (hintText != null) hintText.text = FormatMissingFruits(missing);
+        // La pista sigue visible mientras quede alguna fruta que cuente para la receta.
+        if (hintPanel != null) hintPanel.SetActive(missing > 0);
 
         var callback = ProgressChanged;
         if (callback != null) callback(IsComplete);
     }
 
-    /// <summary>
-    /// Busca automáticamente el panel de pista "Añade 1 alimento más" si no se asignó en el Inspector.
-    /// Sube desde el texto hasta encontrar el objeto del diálogo (fondo Image + botón Toggle "Recargar marcador").
-    /// </summary>
-    private GameObject FindHintPanel()
+    // Suma lo que aún falta, cortando cada tipo en su objetivo.
+    private int CountMissingFruits()
     {
+        int counted =
+            Math.Min(bananas, BananaGoal) +
+            Math.Min(oranges, OrangeGoal) +
+            Math.Min(pineapples, PineappleGoal);
+        return (BananaGoal + OrangeGoal + PineappleGoal) - counted;
+    }
+
+    // Una fruta va en singular; el resto, en plural.
+    private static string FormatMissingFruits(int missing)
+    {
+        if (missing == 1) return "Falta 1 fruta";
+        return "Faltan " + missing + " frutas";
+    }
+
+    // Busca el rótulo "Faltan N frutas" (o el texto antiguo) y el diálogo que lo contiene.
+    private void CacheHintReferences()
+    {
+        if (hintText != null && hintPanel != null) return;
+
         foreach (var text in Resources.FindObjectsOfTypeAll<TMP_Text>())
         {
             if (!text.gameObject.scene.IsValid()) continue;
-            if (!text.text.Contains("alimento más")) continue;
+            if (!IsMissingFruitsLabel(text.text)) continue;
 
-            var t = text.transform;
-            while (t != null && t.parent != null)
-            {
-                t = t.parent;
-                // El diálogo tiene un fondo (Image) y el botón "Recargar marcador" es un Toggle hijo.
-                if (t.GetComponent<Image>() != null && t.GetComponentInChildren<Toggle>() != null)
-                    return t.gameObject;
-            }
+            if (hintText == null) hintText = text;
+            if (hintPanel == null) hintPanel = FindDialogRoot(text.transform);
+            if (hintText != null && hintPanel != null) return;
+        }
+
+        if (hintText == null)
+        {
+            Debug.LogWarning(
+                "No se encontró el texto de frutas faltantes. Debe contener \"faltan\" y \"frutas\".",
+                this);
+        }
+    }
+
+    private static bool IsMissingFruitsLabel(string value)
+    {
+        if (string.IsNullOrEmpty(value)) return false;
+        string lower = value.ToLowerInvariant();
+        if (lower.Contains("falta") && lower.Contains("fruta")) return true;
+        // Rótulo anterior del mismo diálogo, por si la escena aún no se ha actualizado.
+        return lower.Contains("alimento más");
+    }
+
+    // El diálogo es el ascendente con fondo Image y el toggle "Recargar marcador".
+    private static GameObject FindDialogRoot(Transform start)
+    {
+        var t = start;
+        while (t != null && t.parent != null)
+        {
+            t = t.parent;
+            if (t.GetComponent<Image>() != null && t.GetComponentInChildren<Toggle>(true) != null)
+                return t.gameObject;
         }
         return null;
     }
 
+    // "X" si aún no hay ninguna. El tick (Icono_Completo) sale al llegar al objetivo.
     private static void SetCounter(TMP_Text text, GameObject missing, GameObject complete, int count, int goal)
     {
         if (text != null) text.text = count == EmptyCount ? "X" : count + "/" + goal;

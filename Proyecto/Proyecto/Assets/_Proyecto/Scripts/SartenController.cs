@@ -1,16 +1,31 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// NOTA: este componente debe quedarse en el objeto SartenSensor (o el objeto que
-// tenga el trigger collider), porque OnTriggerEnter solo se dispara en los
-// componentes que cuelgan del GameObject con el collider. El resto de la logica
-// no depende de la posicion en la jerarquia.
+/*
+ * Diseño de clase: SartenController
+ * Detecta la fruta que entra en el trigger de la sartén, la registra
+ * en la receta y la retira de la escena.
+ *
+ * Este componente tiene que estar en el objeto del collider (SartenSensor):
+ * OnTriggerEnter solo se dispara en los scripts de ese GameObject.
+ *
+ * Atributos
+ *   progress: FruitProgressController
+ *   fryingAudio: AudioSource
+ *   acceptedFruit: HashSet<int>
+ *
+ * Operaciones
+ *   | Awake() | -> void
+ *   other: Collider -> | OnTriggerEnter() | -> void
+ */
+
 public class SartenController : MonoBehaviour
 {
     [Header("Referencias")]
     [SerializeField] private FruitProgressController progress;
     [SerializeField] private AudioSource fryingAudio;
 
+    // Evita registrar dos veces el mismo objeto si el trigger se dispara de nuevo.
     private readonly HashSet<int> acceptedFruit = new HashSet<int>();
 
     private void Awake()
@@ -23,10 +38,12 @@ public class SartenController : MonoBehaviour
         }
     }
 
+    // Traduce la etiqueta de la fruta, y solo destruye las que la receta todavía acepta.
     private void OnTriggerEnter(Collider other)
     {
         if (other == null || progress == null) return;
 
+        // El collider puede ser un hijo. La fruta es el rigidbody, si lo tiene.
         var body = other.attachedRigidbody;
         var fruit = body != null ? body.gameObject : other.gameObject;
         int id = fruit.GetInstanceID();
@@ -38,6 +55,7 @@ public class SartenController : MonoBehaviour
         else if (fruit.CompareTag("Pina")) kind = FruitKind.Pineapple;
         else return;
 
+        // TryRegisterFruit devuelve false si ese tipo ya está completo.
         if (!progress.TryRegisterFruit(kind)) return;
 
         acceptedFruit.Add(id);

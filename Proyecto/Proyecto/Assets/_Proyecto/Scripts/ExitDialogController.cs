@@ -3,6 +3,30 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+/*
+ * Diseño de clase: ExitDialogController
+ * Pregunta si el jugador quiere salir y escribe si la receta ya está terminada.
+ * Si cierra el diálogo, vuelve a abrirlo al cabo de unos segundos.
+ *
+ * Atributos
+ *   progress: FruitProgressController
+ *   statusText: TMP_Text
+ *   dialogRoot: GameObject
+ *   exitButton: Button
+ *   cancelButton: Button
+ *   secondsToReopen: float
+ *   _reopenCoroutine: Coroutine
+ *
+ * Operaciones
+ *   | Awake() | -> void
+ *   | OnEnable() | -> void
+ *   | OnDisable() | -> void
+ *   complete: bool -> | UpdateStatus() | -> void
+ *   | CancelDialog() | -> void
+ *   | ReopenAfterDelay() | -> IEnumerator
+ *   | ExitApplication() | -> void
+ */
+
 public class ExitDialogController : MonoBehaviour
 {
     [Header("Referencias")]
@@ -27,6 +51,7 @@ public class ExitDialogController : MonoBehaviour
                 this);
         }
 
+        // Si el botón ya tiene un evento en el Inspector, no se duplica el listener.
         if (exitButton != null && exitButton.onClick.GetPersistentEventCount() == 0)
         {
             exitButton.onClick.RemoveListener(ExitApplication);
@@ -40,6 +65,7 @@ public class ExitDialogController : MonoBehaviour
         }
     }
 
+    // Se suscribe al progreso para cambiar el texto en cuanto se completa la receta.
     private void OnEnable()
     {
         if (progress != null)
@@ -55,6 +81,7 @@ public class ExitDialogController : MonoBehaviour
         if (progress != null) progress.ProgressChanged -= UpdateStatus;
     }
 
+    // complete true: "¡Ya has terminado!". En caso contrario, el texto de pendiente.
     private void UpdateStatus(bool complete)
     {
         if (statusText != null)
@@ -78,6 +105,7 @@ public class ExitDialogController : MonoBehaviour
         _reopenCoroutine = null;
     }
 
+    // En el editor para el Play. En el dispositivo cierra la aplicación.
     private void ExitApplication()
     {
 #if UNITY_EDITOR
