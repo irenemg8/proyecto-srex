@@ -6,7 +6,8 @@ using UnityEngine.UI;
 /*
  * Diseño de clase: FruitProgressController
  * Cuenta las frutas que entran en la receta y actualiza el panel:
- * cantidad, tick de cada ingrediente y texto de las que faltan.
+ * cantidad, tick de cada ingrediente y el texto de las que faltan.
+ * Con cero frutas pendientes, el mismo diálogo dice que la receta ya está hecha.
  *
  * Atributos
  *   BananaGoal: int = 2
@@ -20,6 +21,7 @@ using UnityEngine.UI;
  *   pineapplePanel: GameObject
  *   hintPanel: GameObject
  *   hintText: TMP_Text
+ *   tarta: GameObject
  *
  * Operaciones
  *   | IsComplete | -> completa: bool
@@ -34,6 +36,7 @@ using UnityEngine.UI;
  *   | CacheHintReferences() | -> void
  *   value: string -> | IsMissingFruitsLabel() | -> esPista: bool
  *   start: Transform -> | FindDialogRoot() | -> dialogo: GameObject
+ *   objectName: string -> | FindSceneObject() | -> objeto: GameObject
  *   text: TMP_Text -> iconoFalta: GameObject -> iconoCompleto: GameObject -> count: int -> goal: int -> | SetCounter() | -> void
  */
 
@@ -59,6 +62,9 @@ public class FruitProgressController : MonoBehaviour
 
     [Header("Pista de ingredientes faltantes")]
     [SerializeField] private GameObject hintPanel;
+
+    [Header("Resultado")]
+    [SerializeField] private GameObject tarta;
 
     // Unidades ya aceptadas. Nunca superan el objetivo de su tipo.
     private int bananas;
@@ -94,6 +100,7 @@ public class FruitProgressController : MonoBehaviour
     {
         CacheCounterUIReferences();
         CacheHintReferences();
+        if (tarta == null) tarta = FindSceneObject("TARTA");
         RefreshProgressUI();
     }
 
@@ -117,6 +124,20 @@ public class FruitProgressController : MonoBehaviour
         orangeComplete = FindChild(orangePanel, "Icono_Completo");
         pineappleMissing = FindChild(pineapplePanel, "Icono_Falta");
         pineappleComplete = FindChild(pineapplePanel, "Icono_Completo");
+    }
+
+    // Busca un objeto de la escena por nombre, también si está desactivado.
+    private static GameObject FindSceneObject(string objectName)
+    {
+        foreach (var transform in Resources.FindObjectsOfTypeAll<Transform>())
+        {
+            if (!transform.gameObject.scene.IsValid()) continue;
+            if (transform.name != objectName) continue;
+            return transform.gameObject;
+        }
+
+        Debug.LogWarning("No se encontró el objeto " + objectName + " en la escena.");
+        return null;
     }
 
     private static GameObject FindChild(GameObject parent, string childName)
@@ -167,8 +188,10 @@ public class FruitProgressController : MonoBehaviour
 
         int missing = CountMissingFruits();
         if (hintText != null) hintText.text = FormatMissingFruits(missing);
-        // La pista sigue visible mientras quede alguna fruta que cuente para la receta.
-        if (hintPanel != null) hintPanel.SetActive(missing > 0);
+        // El diálogo se queda visible: o dice cuántas faltan, o que la receta ya está hecha.
+        if (hintPanel != null) hintPanel.SetActive(true);
+        // TARTA nace apagado. Se enciende solo cuando ya no falta ninguna fruta que cuente.
+        if (tarta != null) tarta.SetActive(IsComplete);
 
         var callback = ProgressChanged;
         if (callback != null) callback(IsComplete);
@@ -184,9 +207,10 @@ public class FruitProgressController : MonoBehaviour
         return (BananaGoal + OrangeGoal + PineappleGoal) - counted;
     }
 
-    // Una fruta va en singular; el resto, en plural.
+    // Cero frutas: la receta está hecha. Una va en singular; el resto, en plural.
     private static string FormatMissingFruits(int missing)
     {
+        if (missing == 0) return "Ya has terminado la receta";
         if (missing == 1) return "Falta 1 fruta";
         return "Faltan " + missing + " frutas";
     }
